@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AURA REALM: Simulatore di Aura &amp; Mercato</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-void: #060711;
+      --glass: rgba(16, 20, 42, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --gold: #f6c453;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 15%, #171b3d 0%, #090b1a 48%, #04050d 100%);
+      color: #eef2ff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-display { font-family: 'Cinzel', Georgia, serif; }
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 1.25rem;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+    .aura-glow {
+      box-shadow: 0 0 28px var(--aura-color, #38bdf8), 0 0 65px color-mix(in srgb, var(--aura-color, #38bdf8) 35%, transparent);
+    }
+    .rarity-comune { border-color: rgba(148, 163, 184, 0.55); color: #cbd5e1; background: rgba(148,163,184,0.12); }
+    .rarity-raro { border-color: rgba(56, 189, 248, 0.65); color: #7dd3fc; background: rgba(56,189,248,0.14); }
+    .rarity-epico { border-color: rgba(192, 132, 252, 0.7); color: #d8b4fe; background: rgba(192,132,252,0.16); }
+    .rarity-mitico { border-color: rgba(244, 63, 94, 0.75); color: #fda4af; background: rgba(244,63,94,0.18); }
+    .rarity-leggendario { border-color: rgba(251, 191, 36, 0.9); color: #fde68a; background: linear-gradient(135deg, rgba(251,191,36,0.24), rgba(249,115,22,0.18)); box-shadow: 0 0 22px rgba(251,191,36,0.28); }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .animate-float { animation: floatSlow 4s ease-in-out infinite; }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.92); opacity: 0.75; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+    .pulse-ring { animation: pulseRing 1.3s ease-out infinite; }
+
+    .custom-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15,23,42,0.4); border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(246,196,83,0.65); }
+
+    .btn-luxury {
+      background: linear-gradient(135deg, #f6c453 0%, #e08e26 55%, #b45309 100%);
+      color: #090b1a;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(246, 196, 83, 0.28), inset 0 1px 0 rgba(255,255,255,0.45);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .btn-luxury:hover:not(:disabled) { transform: translateY(-1px) scale(1.015); filter: brightness(1.07); }
+    .btn-luxury:active:not(:disabled) { transform: scale(0.97); }
+    .btn-luxury:disabled { opacity: 0.45; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <!-- Sfondo particellare dinamico -->
+  <canvas id="bgParticles" class="fixed inset-0 pointer-events-none z-0"></canvas>
+
+  <!-- Toast / Notifiche -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[92vw] sm:w-auto pointer-events-none"></div>
+
+  <!-- Contenitore principale -->
+  <div class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <!-- Header Principale -->
+    <header class="glass px-4 sm:px-6 py-4 mb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div id="headerAvatar" class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-xl border border-white/25 aura-glow shrink-0">
+          ✦
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="font-display text-xl sm:text-2xl font-extrabold tracking-wider bg-gradient-to-r from-amber-200 via-yellow-400 to-cyan-300 bg-clip-text text-transparent">
+              AURA REALM
+            </h1>
+            <span class="text-[11px] uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-amber-200">
+              Simulatore &amp; Mercato
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300">
+            Giocatore: <strong id="hudUsername" class="text-white">Viandante</strong> ·
+            Stanza: <span id="hudRoom" class="font-mono text-cyan-300">CELESTIA-01</span> ·
+            <span id="hudTitle" class="text-amber-300">Iniziato dell'Etere</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Metriche Aura & Giri -->
+      <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div class="px-3.5 py-2 rounded-xl bg-slate-900/80 border border-amber-400/30 flex items-center gap-2">
+          <span class="text-amber-400 text-lg">✦</span>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Aura</div>
+            <div id="hudAura" class="font-bold text-amber-300 tabular-nums text-sm sm:text-base">0</div>
+          </div>
+        </div>
+        <div class="px-3.5 py-2 rounded-xl bg-slate-900/80 border border-cyan-400/30 flex items-center gap-2">
+          <span class="text-cyan-300 text-lg">⚡</span>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Potere Click</div>
+            <div id="hudClickPower" class="font-bold text-cyan-200 tabular-nums text-sm sm:text-base">1</div>
+          </div>
+        </div>
+        <div class="px-3.5 py-2 rounded-xl bg-slate-900/80 border border-purple-400/30 flex items-center gap-2">
+          <span class="text-purple-300 text-lg">🎡</span>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Giri Ruota</div>
+            <div id="hudSpins" class="font-bold text-purple-200 tabular-nums text-sm sm:text-base">0</div>
+          </div>
+        </div>
+        <button id="btnOpenProfile" class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs sm:text-sm font-medium transition">
+          Profilo / Stanza
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigazione Schede -->
+    <nav class="flex gap-2 overflow-x-auto pb-2 mb-5 custom-scroll">
+      <button data-tab="games" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition border border-amber-400/50 bg-amber-400/20 text-amber-200">
+        ⚔️ Giochi d'Aura
+      </button>
+      <button data-tab="roulette" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10">
+        🎡 Roulette Celeste
+      </button>
+      <button data-tab="inventory" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10">
+        🎒 Inventario (<span id="navInvCount">0</span>)
+      </button>
+      <button data-tab="market" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10">
+        🏛️ Mercato Pubblico
+      </button>
+      <button data-tab="piazza" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10">
+        🌐 Piazza &amp; Trade
+      </button>
+      <button data-tab="missions" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10">
+        📜 Missioni
+      </button>
+      <button data-tab="codex" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10">
+        📖 Codice (30 Oggetti)
+      </button>
+    </nav>
+
+    <!-- TAB 1: GIOCHI D'AURA -->
+    <section id="tab-games" class="tab-panel space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <button data-game="breath" class="game-select glass p-4 text-left border-2 border-cyan-400/60 transition hover:scale-[1.01]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs uppercase tracking-widest text-cyan-300 font-semibold">Gioco I · Facile</span>
+            <span class="text-lg">🌬️</span>
+          </div>
+          <h3 class="font-display text-lg font-bold text-white">Tempio del Respiro</h3>
+          <p class="text-xs text-slate-300 mt-1">Respira con il nucleo celestiale: ogni click genera Aura con moltiplicatore di flusso.</p>
+        </button>
+
+        <button data-game="crystals" class="game-select glass p-4 text-left border border-white/10 transition hover:scale-[1.01]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs uppercase tracking-widest text-purple-300 font-semibold">Gioco II · Facile</span>
+            <span class="text-lg">💎</span>
+          </div>
+          <h3 class="font-display text-lg font-bold text-white">Risonanza dei Cristalli</h3>
+          <p class="text-xs text-slate-300 mt-1">Tocca i nodi luminosi per armonizzare l'eco e raccogliere Aura pura.</p>
+        </button>
+
+        <button data-game="forge" class="game-select glass p-4 text-left border border-white/10 transition hover:scale-[1.01]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs uppercase tracking-widest text-amber-300 font-semibold">Gioco III · Facile</span>
+            <span class="text-lg">🔥</span>
+          </div>
+          <h3 class="font-display text-lg font-bold text-white">Forgia d'Etere</h3>
+          <p class="text-xs text-slate-300 mt-1">Riscalda l'incudine astrale fino alla sovraccarica per sprigionare Aura.</p>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Arena del gioco attivo -->
+        <div class="lg:col-span-7 glass p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h2 id="gameTitle" class="font-display text-2xl font-bold text-amber-200">Tempio del Respiro</h2>
+              <span class="text-xs px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300">
+                Solo Aura · Nessun drop diretto
+              </span>
+            </div>
+            <p id="gameLore" class="text-sm text-slate-300 leading-relaxed mb-5"></p>
+          </div>
+
+          <!-- Area interattiva -->
+          <div id="gameArena" class="relative min-h-[300px] rounded-2xl bg-slate-950/65 border border-white/10 flex flex-col items-center justify-center p-6 overflow-hidden select-none">
+            <!-- Dinamico via JS -->
+          </div>
+
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+            <span>Bonus Aura Passivo dagli oggetti: <strong id="passiveAuraDisplay" class="text-amber-300">+0/s</strong></span>
+            <span>Click accumulati: <strong id="totalClicksDisplay" class="text-cyan-300">0</strong></span>
+          </div>
+        </div>
+
+        <!-- Potenziamenti del Click -->
+        <div class="lg:col-span-5 glass p-5 sm:p-6 flex flex-col">
+          <h3 class="font-display text-xl font-bold text-white mb-1">Potenziamenti del Click</h3>
+          <p class="text-xs text-slate-400 mb-4">Aumenta la potenza base di ogni click nei giochi d'Aura.</p>
+          <div id="clickUpgradesList" class="space-y-3 custom-scroll max-h-[420px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ROULETTE CELESTE -->
+    <section id="tab-roulette" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 glass p-5 sm:p-7 flex flex-col items-center">
+          <div class="text-center mb-4">
+            <span class="text-xs uppercase tracking-widest text-amber-300">Lore · L'Astrolabio del Destino</span>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mt-1">Roulette Celeste</h2>
+            <p class="text-xs sm:text-sm text-slate-300 max-w-xl mt-1">
+              Sospesa tra le costellazioni, la Ruota estrae uno dei <strong>30 manufatti</strong>. Le rarità alte sono volutamente molto rare.
+            </p>
+          </div>
+
+          <div class="relative w-full max-w-[430px] aspect-square flex items-center justify-center my-2">
+            <!-- Lancetta superiore -->
+            <div class="absolute -top-3 z-20 w-0 h-0 border-l-[16px] border-l-transparent border-r-[16px] border-r-transparent border-t-[34px] border-t-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.9)]"></div>
+            <canvas id="rouletteCanvas" class="w-full h-full rounded-full"></canvas>
+          </div>
+
+          <div class="w-full max-w-md mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button id="btnSpinFree" class="px-4 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-400 to-cyan-500 text-slate-950 transition hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed">
+              🎁 Giro Gratuito Giornaliero
+            </button>
+            <button id="btnSpinOwned" class="btn-luxury px-4 py-3 rounded-xl text-sm">
+              🎡 Usa Giro Posseduto (<span id="spinOwnedCount">0</span>)
+            </button>
+          </div>
+
+          <button id="btnBuySpinAura" class="mt-3 w-full max-w-md px-4 py-3 rounded-xl text-sm font-semibold bg-purple-600/30 hover:bg-purple-600/45 border border-purple-400/50 text-purple-100 transition">
+            ✦ Acquista 1 Giro con Aura (Costo: <span id="spinAuraCost">2.500</span> Aura)
+          </button>
+
+          <p id="dailySpinTimer" class="text-xs text-slate-400 mt-3"></p>
+        </div>
+
+        <div class="lg:col-span-5 space-y-5">
+          <div class="glass p-5">
+            <h3 class="font-display text-lg font-bold text-amber-200 mb-3">Probabilità Bilanciate</h3>
+            <div class="space-y-2.5 text-sm">
+              <div class="flex justify-between items-center px-3 py-2 rounded-lg rarity-comune border">
+                <span>Comune (6 oggetti)</span><strong>55.0%</strong>
+              </div>
+              <div class="flex justify-between items-center px-3 py-2 rounded-lg rarity-raro border">
+                <span>Raro (6 oggetti)</span><strong>27.0%</strong>
+              </div>
+              <div class="flex justify-between items-center px-3 py-2 rounded-lg rarity-epico border">
+                <span>Epico (6 oggetti)</span><strong>12.0%</strong>
+              </div>
+              <div class="flex justify-between items-center px-3 py-2 rounded-lg rarity-mitico border">
+                <span>Mitico (6 oggetti)</span><strong>4.5%</strong>
+              </div>
+              <div class="flex justify-between items-center px-3 py-2 rounded-lg rarity-leggendario border">
+                <span>Leggendario (6 oggetti)</span><strong>1.5%</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass p-5">
+            <h3 class="font-display text-lg font-bold text-white mb-2">Ultima Estrazione</h3>
+            <div id="lastSpinResult" class="rounded-xl bg-slate-950/65 border border-white/10 p-4 text-center text-slate-400 text-sm">
+              Nessun manufatto estratto in questa sessione.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: INVENTARIO -->
+    <section id="tab-inventory" class="tab-panel hidden">
+      <div class="glass p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display text-2xl font-bold text-white">Inventario dei Manufatti</h2>
+            <p class="text-xs sm:text-sm text-slate-300">Tutti gli oggetti nel tuo inventario conferiscono automaticamente la loro Aura passiva. Puoi quotarli al Mercato o scambiarli in Piazza.</p>
+          </div>
+          <select id="invRarityFilter" class="bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-sm text-white">
+            <option value="all">Tutte le rarità</option>
+            <option value="comune">Comune</option>
+            <option value="raro">Raro</option>
+            <option value="epico">Epico</option>
+            <option value="mitico">Mitico</option>
+            <option value="leggendario">Leggendario</option>
+          </select>
+        </div>
+        <div id="inventoryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MERCATO PUBBLICO -->
+    <section id="tab-market" class="tab-panel hidden">
+      <div class="glass p-5 sm:p-6 mb-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h2 class="font-display text-2xl font-bold text-amber-200">Mercato Pubblico dell'Aura</h2>
+          <p class="text-xs sm:text-sm text-slate-300">Compra oggetti messi in vendita da altri giocatori o quota i tuoi manufatti al prezzo in Aura che decidi tu.</p>
+        </div>
+        <button id="btnOpenListModal" class="btn-luxury px-4 py-2.5 rounded-xl text-sm whitespace-nowrap">
+          + Vendi un Oggetto
+        </button>
+      </div>
+      <div id="marketGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB 5: PIAZZA & TRADE -->
+    <section id="tab-piazza" class="tab-panel hidden">
+      <div class="glass p-5 sm:p-6 mb-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-2xl font-bold text-cyan-200">Piazza dei Viandanti</h2>
+            <p class="text-xs sm:text-sm text-slate-300">Collegati con amici tramite codice stanza, invia Aura o avvia un Trade privato oggetto-contro-oggetto + Aura.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="friendInviteInput" type="text" placeholder="Nome amico da aggiungere..." class="bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-sm text-white w-48 sm:w-56">
+            <button id="btnAddFriend" class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-sm font-semibold">
+              + Amico
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="piazzaGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB 6: MISSIONI -->
+    <section id="tab-missions" class="tab-panel hidden">
+      <div class="glass p-5 sm:p-6">
+        <h2 class="font-display text-2xl font-bold text-amber-200 mb-1">Missioni del Reame</h2>
+        <p class="text-xs sm:text-sm text-slate-300 mb-5">Completa gli incarichi per ottenere Aura extra o Giri Gratuiti della Roulette Celeste.</p>
+        <div id="missionsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 7: CODICE (30 OGGETTI) -->
+    <section id="tab-codex" class="tab-panel hidden">
+      <div class="glass p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display text-2xl font-bold text-white">Codice dei 30 Manufatti</h2>
+            <p class="text-xs sm:text-sm text-slate-300">6 oggetti per ciascuna delle 5 rarità: Comuni, Rari, Epici, Mitici e Leggendari.</p>
+          </div>
+          <div id="codexProgress" class="text-sm font-semibold text-amber-300">Scoperti: 0 / 30</div>
+        </div>
+        <div id="codexGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL PROFILO / STANZA -->
+  <div id="profileModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-xl font-bold text-amber-200">Profilo &amp; Stanza Amici</h3>
+        <button data-close="profileModal" class="text-slate-400 hover:text-white text-xl">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Nome Utente</label>
+        <input id="inputUsername" type="text" maxlength="20" class="w-full bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-sm text-white">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Codice Stanza (per condividere con amici)</label>
+        <input id="inputRoom" type="text" maxlength="18" class="w-full bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-sm text-white font-mono">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Colore dell'Aura</label>
+        <div id="auraColorSwatches" class="flex gap-2.5 flex-wrap"></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button data-close="profileModal" class="px-4 py-2 rounded-xl bg-white/10 text-sm">Chiudi</button>
+        <button id="btnSaveProfile" class="btn-luxury px-5 py-2 rounded-xl text-sm">Salva Profilo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL VENDITA MERCATO -->
+  <div id="sellModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-xl font-bold text-amber-200">Quota Oggetto al Mercato</h3>
+        <button data-close="sellModal" class="text-slate-400 hover:text-white text-xl">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Seleziona Manufatto</label>
+        <select id="sellItemSelect" class="w-full bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-sm text-white"></select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Prezzo in Aura (deciso da te)</label>
+        <input id="sellPriceInput" type="number" min="10" step="10" value="500" class="w-full bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-sm text-white">
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button data-close="sellModal" class="px-4 py-2 rounded-xl bg-white/10 text-sm">Annulla</button>
+        <button id="btnConfirmSell" class="btn-luxury px-5 py-2 rounded-xl text-sm">Pubblica Annuncio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TRADE PRIVATO -->
+  <div id="tradeModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-xl font-bold text-cyan-200">Trade Privato con <span id="tradePartnerName"></span></h3>
+        <button data-close="tradeModal" class="text-slate-400 hover:text-white text-xl">✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Tu offri (Manufatto)</label>
+          <select id="tradeOfferItem" class="w-full bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-sm text-white"></select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Richiedi (Manufatto)</label>
+          <select id="tradeRequestItem" class="w-full bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-sm text-white"></select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Aura extra inclusa nello scambio (+ per inviare, - per chiedere)</label>
+        <input id="tradeAuraDelta" type="number" step="50" value="0" class="w-full bg-slate-900 border border-white/15 rounded-xl px-3 py-2 text-sm text-white">
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button data-close="tradeModal" class="px-4 py-2 rounded-xl bg-white/10 text-sm">Annulla</button>
+        <button id="btnConfirmTrade" class="btn-luxury px-5 py-2 rounded-xl text-sm">Conferma Scambio</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CATALOGO DEI 30 OGGETTI (6 PER RARITÀ: COMUNE, RARO, EPICO, MITICO, LEGGENDARIO)
+    // =========================================================================
+    const RARITIES = [
+      { id: 'comune', label: 'Comune', weight: 55, basePrice: 180 },
+      { id: 'raro', label: 'Raro', weight: 27, basePrice: 650 },
+      { id: 'epico', label: 'Epico', weight: 12, basePrice: 2400 },
+      { id: 'mitico', label: 'Mitico', weight: 4.5, basePrice: 9500 },
+      { id: 'leggendario', label: 'Leggendario', weight: 1.5, basePrice: 38000 }
+    ];
+
+    const ITEMS = [
+      // COMUNI (6)
+      { id: 'c1', name: 'Pietra di Rugiada', rarity: 'comune', auraPerSec: 1, icon: '🪨', lore: 'Un ciottolo levigato dalle cascate del mattino, tiepido al tatto.' },
+      { id: 'c2', name: 'Candela di Cera Celeste', rarity: 'comune', auraPerSec: 1, icon: '🕯️', lore: 'Fiamma quieta che non consuma ossigeno nei chiostri d’aria.' },
+      { id: 'c3', name: 'Spilla del Vento Lieve', rarity: 'comune', auraPerSec: 2, icon: '🍃', lore: 'Tintinna appena quando cambia la marea dell’etere.' },
+      { id: 'c4', name: 'Ampolla di Bruma', rarity: 'comune', auraPerSec: 2, icon: '🧪', lore: 'Contiene nebbia raccolta sulle cime di Vetro.' },
+      { id: 'c5', name: 'Lanterna di Salice', rarity: 'comune', auraPerSec: 3, icon: '🏮', lore: 'Guida i novizi lungo i sentieri notturni del Tempio.' },
+      { id: 'c6', name: 'Anello di Rame Antico', rarity: 'comune', auraPerSec: 3, icon: '💍', lore: 'Inciso con rune di apprendistato ormai sbiadite.' },
+
+      // RARI (6)
+      { id: 'r1', name: 'Cristallo di Quarzo Eco', rarity: 'raro', auraPerSec: 7, icon: '💎', lore: 'Amplifica i sussurri della stanza in armoniche limpide.' },
+      { id: 'r2', name: 'Piuma di Gufo Astrale', rarity: 'raro', auraPerSec: 8, icon: '🪶', lore: 'Caduta durante un transito lunare sul Monte Alto.' },
+      { id: 'r3', name: 'Clessidra di Sabbia Blu', rarity: 'raro', auraPerSec: 9, icon: '⏳', lore: 'La sabbia scorre verso l’alto quando l’aura è in equilibrio.' },
+      { id: 'r4', name: 'Specchio di Bismuto', rarity: 'raro', auraPerSec: 11, icon: '🪞', lore: 'Riflette geometrie perfette invisibili all’occhio nudo.' },
+      { id: 'r5', name: 'Campana di Bronzo Lunare', rarity: 'raro', auraPerSec: 12, icon: '🔔', lore: 'Il suo rintocco scaccia l’esitazione dalla mente.' },
+      { id: 'r6', name: 'Talismano d’Onda', rarity: 'raro', auraPerSec: 14, icon: '🌊', lore: 'Frammento di marea cristallizzato in ambra chiara.' },
+
+      // EPICI (6)
+      { id: 'e1', name: 'Cuore di Nebulosa', rarity: 'epico', auraPerSec: 28, icon: '🌌', lore: 'Pulsa con polvere stellare intrappolata in un sigillo d’argento.' },
+      { id: 'e2', name: 'Spada di Luce Liquida', rarity: 'epico', auraPerSec: 32, icon: '🗡️', lore: 'Lama cerimoniale forgiata con riflessi d’aurora.' },
+      { id: 'e3', name: 'Corona di Smeraldo Etereo', rarity: 'epico', auraPerSec: 36, icon: '👑', lore: 'Cinge la fronte dei custodi delle soglie antiche.' },
+      { id: 'e4', name: 'Tomo delle Maree Astrali', rarity: 'epico', auraPerSec: 40, icon: '📕', lore: 'Pagine che si voltano da sole al ritmo del respiro.' },
+      { id: 'e5', name: 'Prisma d’Ossidiana Dorata', rarity: 'epico', auraPerSec: 45, icon: '🔶', lore: 'Spezza un raggio d’aura in sette scie incandescenti.' },
+      { id: 'e6', name: 'Arpa del Crepuscolo', rarity: 'epico', auraPerSec: 50, icon: '🎶', lore: 'Le corde vibrano senza essere sfiorate al tramonto.' },
+
+      // MITICI (6)
+      { id: 'm1', name: 'Occhio del Leviatano', rarity: 'mitico', auraPerSec: 110, icon: '👁️', lore: 'Sguardo abissale che osserva tutti i piani dell’esistenza.' },
+      { id: 'm2', name: 'Nucleo di Supernova', rarity: 'mitico', auraPerSec: 125, icon: '💥', lore: 'Calore contenuto da campi magnetici di pura volontà.' },
+      { id: 'm3', name: 'Calice dell’Eterno Vespro', rarity: 'mitico', auraPerSec: 140, icon: '🏆', lore: 'Colma di nettare d’aura che non evapora mai.' },
+      { id: 'm4', name: 'Ala di Serafino Caduto', rarity: 'mitico', auraPerSec: 160, icon: '🕊️', lore: 'Piumaggio incandescente che irradia maestà silenziosa.' },
+      { id: 'm5', name: 'Sigillo delle Sette sfere', rarity: 'mitico', auraPerSec: 180, icon: '🔮', lore: 'Chiave cosmica usata per accordare i portali.' },
+      { id: 'm6', name: 'Frammento di Cometa', rarity: 'mitico', auraPerSec: 205, icon: '☄️', lore: 'Precipitò nell’Oceano delle Nuvole senza mai raffreddarsi.' },
+
+      // LEGGENDARI (6)
+      { id: 'l1', name: 'Sovrana dell’Alba Infinita', rarity: 'leggendario', auraPerSec: 450, icon: '☀️', lore: 'Reliquia primordiale da cui nacque la prima luce del Reame.' },
+      { id: 'l2', name: 'Trono di Stelle Cadenti', rarity: 'leggendario', auraPerSec: 520, icon: '✨', lore: 'Sospeso nel vuoto, risponde solo a chi domina il proprio spirito.' },
+      { id: 'l3', name: 'Sfera dell’Origine', rarity: 'leggendario', auraPerSec: 600, icon: '🌐', lore: 'Contiene l’eco del primo battito dell’universo.' },
+      { id: 'l4', name: 'Scettro del Demiurgo', rarity: 'leggendario', auraPerSec: 690, icon: '🔱', lore: 'Piegava le costellazioni secondo il volere degli antichi.' },
+      { id: 'l5', name: 'Drago d’Aura Primordiale', rarity: 'leggendario', auraPerSec: 790, icon: '🐉', lore: 'Spirito ancestrale avvolto in spire d’oro e zaffiro.' },
+      { id: 'l6', name: 'Corona dell’Assoluto', rarity: 'leggendario', auraPerSec: 920, icon: '💠', lore: 'Il manufatto più raro mai evocato dalla Roulette Celeste.' }
+    ];
+
+    const ITEM_MAP = Object.fromEntries(ITEMS.map(i => [i.id, i]));
+
+    // =========================================================================
+    // LORE DEI 3 MINI-GIOCHI & UPGRADE CLICK
+    // =========================================================================
+    const GAMES_INFO = {
+      breath: {
+        title: 'Tempio del Respiro',
+        lore: 'In cima alle guglie di Vetro, i monaci sincronizzano il battito con l’aria sottile. Ogni pressione sul Nucleo del Respiro condensa Aura pura, premiando la costanza senza alcuno sforzo.'
+      },
+      crystals: {
+        title: 'Risonanza dei Cristalli',
+        lore: 'Nelle grotte sotterranee di Aethel, i cristalli cantano quando vengono sfiorati. Tocca i nodi luminosi che affiorano per far risuonare la camera e raccogliere Aura.'
+      },
+      forge: {
+        title: 'Forgia d’Etere',
+        lore: 'Alimentata da braci celestiali, l’incudine non tempra metallo ma volontà. Colpisci il nucleo incandescente per caricare la barra di sovraccarica e liberare scariche d’Aura.'
+      }
+    };
+
+    const UPGRADE_DEFS = [
+      { id: 'u1', name: 'Respiro Diaframmatico', desc: '+1 Aura per click', baseCost: 25, mult: 1.55, power: 1 },
+      { id: 'u2', name: 'Guanti di Seta Astrale', desc: '+4 Aura per click', baseCost: 160, mult: 1.65, power: 4 },
+      { id: 'u3', name: 'Risonatore di Quarzo', desc: '+15 Aura per click', baseCost: 750, mult: 1.72, power: 15 },
+      { id: 'u4', name: 'Martello d’Etere', desc: '+55 Aura per click', baseCost: 3400, mult: 1.8, power: 55 },
+      { id: 'u5', name: 'Canalizzatore Celestiale', desc: '+210 Aura per click', baseCost: 15000, mult: 1.9, power: 210 }
+    ];
+
+    const MISSIONS_DEF = [
+      { id: 'm_clicks_50', title: 'Primo Respiro', desc: 'Esegui 50 click nei giochi d’Aura', target: 50, type: 'clicks', rewardAura: 350, rewardSpins: 0 },
+      { id: 'm_clicks_250', title: 'Maestro del Ritmo', desc: 'Esegui 250 click nei giochi d’Aura', target: 250, type: 'clicks', rewardAura: 1200, rewardSpins: 1 },
+      { id: 'm_spins_2', title: 'Cercatore di Reliquie', desc: 'Effettua 2 giri alla Roulette Celeste', target: 2, type: 'spins', rewardAura: 800, rewardSpins: 1 },
+      { id: 'm_trades_1', title: 'Mercante del Reame', desc: 'Completa 1 scambio o acquisto al Mercato/Trade', target: 1, type: 'trades', rewardAura: 1500, rewardSpins: 1 },
+      { id: 'm_aura_10k', title: 'Soglia dell’Etere', desc: 'Raggiungi 10.000 Aura totali accumulate', target: 10000, type: 'totalAura', rewardAura: 3000, rewardSpins: 2 }
+    ];
+
+    const AURA_COLORS = ['#38bdf8', '#f6c453', '#c084fc', '#34d399', '#fb7185', '#60a5fa'];
+    const SPIN_AURA_COST = 2500;
+    const DAILY_MS = 24 * 60 * 60 * 1000;
+
+    // =========================================================================
+    // STATO DI GIOCO & PERSISTENZA
+    // =========================================================================
+    const STORAGE_KEY = 'aura_realm_state_v1';
+
+    function defaultState() {
+      return {
+        profile: {
+          username: 'Viandante',
+          room: 'CELESTIA-01',
+          auraColor: '#38bdf8'
+        },
+        aura: 120,
+        totalAuraEarned: 120,
+        clickPower: 1,
+        spins: 0,
+        lastFreeSpinAt: 0,
+        totalClicks: 0,
+        totalSpins: 0,
+        totalTrades: 0,
+        upgrades: { u1: 0, u2: 0, u3: 0, u4: 0, u5: 0 },
+        inventory: ['c1', 'c2'],
+        discovered: ['c1', 'c2'],
+        claimedMissions: [],
+        friends: [
+          { id: 'npc1', name: 'LyraVento', room: 'CELESTIA-01', color: '#c084fc', aura: 18400, title: 'Custode delle Maree', itemId: 'e1' },
+          { id: 'npc2', name: 'KaelenSol', room: 'CELESTIA-01', color: '#f6c453', aura: 92500, title: 'Arcimago dell’Alba', itemId: 'm2' },
+          { id: 'npc3', name: 'SeraBruma', room: 'CELESTIA-01', color: '#34d399', aura: 6200, title: 'Artigiana d’Etere', itemId: 'r3' }
+        ],
+        marketListings: [
+          { id: 'mk1', seller: 'LyraVento', itemId: 'r1', price: 780, isPlayer: false },
+          { id: 'mk2', seller: 'SeraBruma', itemId: 'c5', price: 240, isPlayer: false },
+          { id: 'mk3', seller: 'KaelenSol', itemId: 'e3', price: 3200, isPlayer: false },
+          { id: 'mk4', seller: 'LyraVento', itemId: 'r4', price: 1150, isPlayer: false }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let activeGame = 'breath';
+    let tradePartner = null;
+    let wheelAngle = 0;
+    let isSpinning = false;
+    let forgeCharge = 0;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return { ...defaultState(), ...parsed, profile: { ...defaultState().profile, ...(parsed.profile || {}) } };
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+
+    // =========================================================================
+    // AUDIO SINTETICO (WEB AUDIO API)
+    // =========================================================================
+    let audioCtx = null;
+    function playTone(freq = 520, duration = 0.08, type = 'sine', gainVal = 0.06) {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch {}
+    }
+
+    // =========================================================================
+    // UI HELPERS & TOAST
+    // =========================================================================
+    function showToast(msg, tone = 'info') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'border-cyan-400/50 bg-slate-900/95 text-cyan-100',
+        gold: 'border-amber-400/60 bg-slate-900/95 text-amber-200',
+        warn: 'border-rose-400/60 bg-slate-900/95 text-rose-200'
+      };
+      el.className = `px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium shadow-xl transition-all ${colors[tone] || colors.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2800);
+    }
+
+    function fmt(n) {
+      return Math.floor(n).toLocaleString('it-IT');
+    }
+
+    function getAuraTitle(aura) {
+      if (aura >= 100000) return 'Sovrano dell’Aura';
+      if (aura >= 30000) return 'Signore Astrale';
+      if (aura >= 8000) return 'Custode d’Etere';
+      if (aura >= 2000) return 'Risonatore';
+      return 'Iniziato dell’Etere';
+    }
+
+    function getPassiveAuraPerSec() {
+      return state.inventory.reduce((sum, id) => sum + (ITEM_MAP[id]?.auraPerSec || 0), 0);
+    }
+
+    function gainAura(amount) {
+      state.aura += amount;
+      state.totalAuraEarned += amount;
+    }
+
+    // =========================================================================
+    // RENDER HUD & TAB
+    // =========================================================================
+    function renderHUD() {
+      const p = state.profile;
+      document.documentElement.style.setProperty('--aura-color', p.auraColor);
+      const avatar = document.getElementById('headerAvatar');
+      avatar.textContent = (p.username[0] || '✦').toUpperCase();
+      avatar.style.background = `radial-gradient(circle at 30% 30%, ${p.auraColor}, #0f172a)`;
+
+      document.getElementById('hudUsername').textContent = p.username;
+      document.getElementById('hudRoom').textContent = p.room;
+      document.getElementById('hudTitle').textContent = getAuraTitle(state.totalAuraEarned);
+      document.getElementById('hudAura').textContent = fmt(state.aura);
+      document.getElementById('hudClickPower').textContent = fmt(state.clickPower);
+      document.getElementById('hudSpins').textContent = fmt(state.spins);
+      document.getElementById('spinOwnedCount').textContent = fmt(state.spins);
+      document.getElementById('spinAuraCost').textContent = fmt(SPIN_AURA_COST);
+      document.getElementById('navInvCount').textContent = state.inventory.length;
+      document.getElementById('passiveAuraDisplay').textContent = `+${fmt(getPassiveAuraPerSec())}/s`;
+      document.getElementById('totalClicksDisplay').textContent = fmt(state.totalClicks);
+
+      const now = Date.now();
+      const canFree = now - state.lastFreeSpinAt >= DAILY_MS;
+      const btnFree = document.getElementById('btnSpinFree');
+      btnFree.disabled = !canFree || isSpinning;
+      if (canFree) {
+        document.getElementById('dailySpinTimer').textContent = 'Il tuo Giro Gratuito Giornaliero è pronto!';
+      } else {
+        const rem = DAILY_MS - (now - state.lastFreeSpinAt);
+        const h = Math.floor(rem / 3600000);
+        const m = Math.floor((rem % 3600000) / 60000);
+        document.getElementById('dailySpinTimer').textContent = `Prossimo giro gratuito tra ${h}h ${m}m.`;
+      }
+      document.getElementById('btnSpinOwned').disabled = state.spins <= 0 || isSpinning;
+      document.getElementById('btnBuySpinAura').disabled = state.aura < SPIN_AURA_COST || isSpinning;
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = `tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition border ${
+          active
+            ? 'border-amber-400/50 bg-amber-400/20 text-amber-200'
+            : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+        }`;
+      });
+      if (tabId === 'inventory') renderInventory();
+      if (tabId === 'market') renderMarket();
+      if (tabId === 'piazza') renderPiazza();
+      if (tabId === 'missions') renderMissions();
+      if (tabId === 'codex') renderCodex();
+      if (tabId === 'roulette') drawRoulette();
+    }
+
+    // =========================================================================
+    // MINI-GIOCHI D'AURA & UPGRADE CLICK
+    // =========================================================================
+    function renderGameArena() {
+      const info = GAMES_INFO[activeGame];
+      document.getElementById('gameTitle').textContent = info.title;
+      document.getElementById('gameLore').textContent = info.lore;
+
+      document.querySelectorAll('.game-select').forEach(btn => {
+        const isSel = btn.dataset.game === activeGame;
+        btn.classList.toggle('border-2', isSel);
+        btn.classList.toggle('border-cyan-400/60', isSel);
+        btn.classList.toggle('border-white/10', !isSel);
+      });
+
+      const arena = document.getElementById('gameArena');
+      if (activeGame === 'breath') {
+        arena.innerHTML = `
+          <div class="relative flex items-center justify-center">
+            <div class="absolute w-40 h-40 rounded-full border border-cyan-300/40 pulse-ring"></div>
+            <button id="breathCore" class="w-40 h-40 rounded-full flex flex-col items-center justify-center font-display font-bold text-white aura-glow transition-transform active:scale-90" style="background: radial-gradient(circle at 35% 30%, ${state.profile.auraColor}, #0f172a 75%);">
+              <span class="text-3xl">✦</span>
+              <span class="text-xs tracking-widest uppercase mt-1">Respira</span>
+            </button>
+          </div>
+          <p class="mt-5 text-xs text-slate-300">Ogni tap conferisce <strong class="text-amber-300">+${fmt(state.clickPower)} Aura</strong></p>
+        `;
+        document.getElementById('breathCore').addEventListener('click', (e) => {
+          performAuraClick(e.clientX, e.clientY, 1);
+        });
+      } else if (activeGame === 'crystals') {
+        arena.innerHTML = `
+          <div class="w-full text-center text-xs text-cyan-200 mb-3">Tocca i cristalli accesi per raccogliere Aura!</div>
+          <div id="crystalBoard" class="grid grid-cols-3 gap-4 w-full max-w-xs"></div>
+        `;
+        const board = document.getElementById('crystalBoard');
+        const activeIdx = Math.floor(Math.random() * 9);
+        for (let i = 0; i < 9; i++) {
+          const b = document.createElement('button');
+          const lit = i === activeIdx;
+          b.className = `h-20 rounded-2xl border text-2xl transition flex items-center justify-center ${
+            lit
+              ? 'bg-purple-500/30 border-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.55)] scale-105'
+              : 'bg-slate-900/70 border-white/10 opacity-45'
+          }`;
+          b.textContent = lit ? '💎' : '▫';
+          b.addEventListener('click', (e) => {
+            const mult = lit ? 1.5 : 0.5;
+            performAuraClick(e.clientX, e.clientY, mult);
+            renderGameArena();
+          });
+          board.appendChild(b);
+        }
+      } else if (activeGame === 'forge') {
+        arena.innerHTML = `
+          <div class="w-full max-w-sm space-y-4 text-center">
+            <div class="w-full h-4 rounded-full bg-slate-900 border border-white/15 overflow-hidden">
+              <div id="forgeBar" class="h-full bg-gradient-to-r from-amber-500 via-orange-400 to-rose-400 transition-all" style="width:${forgeCharge}%"></div>
+            </div>
+            <button id="forgeAnvil" class="mx-auto w-36 h-36 rounded-3xl bg-gradient-to-br from-amber-500/30 to-rose-600/30 border-2 border-amber-300/70 flex flex-col items-center justify-center text-4xl hover:scale-105 active:scale-95 transition">
+              🔥
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-200 mt-1">Forgia</span>
+            </button>
+            <p class="text-xs text-slate-300">Carica: <strong id="forgePct">${forgeCharge}%</strong> · Al 100% scarica <strong class="text-amber-300">3x Aura</strong>!</p>
+          </div>
+        `;
+        document.getElementById('forgeAnvil').addEventListener('click', (e) => {
+          forgeCharge += 20;
+          if (forgeCharge >= 100) {
+            forgeCharge = 0;
+            performAuraClick(e.clientX, e.clientY, 3);
+            showToast('Sovraccarica d’Etere! +3x Aura rilasciata!', 'gold');
+          } else {
+            performAuraClick(e.clientX, e.clientY, 1);
+          }
+          renderGameArena();
+        });
+      }
+    }
+
+    function performAuraClick(x, y, mult = 1) {
+      const gained = Math.max(1, Math.round(state.clickPower * mult));
+      gainAura(gained);
+      state.totalClicks += 1;
+      playTone(420 + Math.min(400, state.clickPower * 4), 0.06, 'triangle', 0.04);
+
+      const pop = document.createElement('div');
+      pop.className = 'fixed pointer-events-none z-50 font-display font-bold text-amber-300 text-lg drop-shadow';
+      pop.style.left = `${x || window.innerWidth / 2}px`;
+      pop.style.top = `${(y || window.innerHeight / 2) - 18}px`;
+      pop.textContent = `+${fmt(gained)}`;
+      document.body.appendChild(pop);
+      setTimeout(() => { pop.style.transform = 'translateY(-36px)'; pop.style.opacity = '0'; pop.style.transition = 'all 0.6s ease-out'; }, 10);
+      setTimeout(() => pop.remove(), 650);
+
+      renderHUD();
+      saveState();
+    }
+
+    function renderUpgrades() {
+      const wrap = document.getElementById('clickUpgradesList');
+      wrap.innerHTML = '';
+      UPGRADE_DEFS.forEach(u => {
+        const lvl = state.upgrades[u.id] || 0;
+        const cost = Math.round(u.baseCost * Math.pow(u.mult, lvl));
+        const row = document.createElement('div');
+        row.className = 'p-3.5 rounded-xl bg-slate-900/75 border border-white/10 flex items-center justify-between gap-3';
+        row.innerHTML = `
+          <div>
+            <div class="font-semibold text-sm text-white">${u.name} <span class="text-xs text-cyan-300">Lv.${lvl}</span></div>
+            <div class="text-xs text-slate-400">${u.desc}</div>
+          </div>
+          <button class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 ${state.aura >= cost ? 'btn-luxury' : 'bg-white/10 text-slate-400 cursor-not-allowed'}" ${state.aura < cost ? 'disabled' : ''}>
+            ${fmt(cost)} ✦
+          </button>
+        `;
+        row.querySelector('button').addEventListener('click', () => {
+          if (state.aura < cost) return;
+          state.aura -= cost;
+          state.upgrades[u.id] = lvl + 1;
+          state.clickPower += u.power;
+          playTone(680, 0.12, 'sine', 0.08);
+          showToast(`Potenziato ${u.name} al Lv.${lvl + 1}!`, 'gold');
+          renderUpgrades();
+          renderHUD();
+          renderGameArena();
+          saveState();
+        });
+        wrap.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // ROULETTE CELESTE (CANVAS + PROBABILITÀ BILANCIATE)
+    // =========================================================================
+    function drawRoulette() {
+      const canvas = document.getElementById('rouletteCanvas');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const size = canvas.clientWidth || 380;
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const r = size / 2 - 10;
+
+      const palette = ['#475569', '#0284c7', '#7e22ce', '#e11d48', '#f59e0b', '#334155', '#0ea5e9', '#9333ea', '#f43f5e', '#fbbf24'];
+      const slices = 12;
+      const arc = (Math.PI * 2) / slices;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(wheelAngle);
+
+      for (let i = 0; i < slices; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, r, i * arc, (i + 1) * arc);
+        ctx.closePath();
+        ctx.fillStyle = palette[i % palette.length];
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(i * arc + arc / 2);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 14px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        const labels = ['COM', 'RAR', 'EPI', 'MIT', 'LEG', 'COM', 'RAR', 'EPI', 'COM', 'RAR', 'COM', 'LEG'];
+        ctx.fillText(labels[i], r - 18, 5);
+        ctx.restore();
+      }
+
+      // Cerchio metallico esterno
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#f6c453';
+      ctx.stroke();
+
+      // Mozzo centrale
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.fillStyle = '#090b1a';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#fde68a';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function rollWeightedItem() {
+      const totalWeight = RARITIES.reduce((s, r) => s + r.weight, 0);
+      let roll = Math.random() * totalWeight;
+      let chosenRarity = 'comune';
+      for (const r of RARITIES) {
+        roll -= r.weight;
+        if (roll <= 0) { chosenRarity = r.id; break; }
+      }
+      const pool = ITEMS.filter(i => i.rarity === chosenRarity);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function spinRoulette(mode) {
+      if (isSpinning) return;
+      const now = Date.now();
+      if (mode === 'free') {
+        if (now - state.lastFreeSpinAt < DAILY_MS) return;
+        state.lastFreeSpinAt = now;
+      } else if (mode === 'owned') {
+        if (state.spins <= 0) return;
+        state.spins -= 1;
+      }
+
+      isSpinning = true;
+      renderHUD();
+
+      const item = rollWeightedItem();
+      const extraSpins = (Math.PI * 2) * (6 + Math.floor(Math.random() * 4));
+      const targetAngle = wheelAngle + extraSpins + Math.random() * Math.PI * 2;
+      const startAngle = wheelAngle;
+      const duration = 3600;
+      const startTime = performance.now();
+
+      function animateWheel(t) {
+        const p = Math.min(1, (t - startTime) / duration);
+        const ease = 1 - Math.pow(1 - p, 4);
+        wheelAngle = startAngle + (targetAngle - startAngle) * ease;
+        drawRoulette();
+        if (Math.random() < 0.35) playTone(300 + p * 450, 0.03, 'square', 0.02);
+
+        if (p < 1) {
+          requestAnimationFrame(animateWheel);
+        } else {
+          isSpinning = false;
+          state.inventory.push(item.id);
+          if (!state.discovered.includes(item.id)) state.discovered.push(item.id);
+          state.totalSpins += 1;
+
+          playTone(784, 0.25, 'triangle', 0.08);
+          showToast(`Estratto: ${item.name} (${item.rarity.toUpperCase()})!`, item.rarity === 'leggendario' || item.rarity === 'mitico' ? 'gold' : 'info');
+
+          document.getElementById('lastSpinResult').innerHTML = `
+            <div class="text-4xl mb-1 animate-float">${item.icon}</div>
+            <div class="font-display font-bold text-lg text-white">${item.name}</div>
+            <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs border rarity-${item.rarity}">${item.rarity.toUpperCase()}</span>
+            <p class="text-xs text-amber-300 mt-2">+${item.auraPerSec} Aura/s passiva</p>
+          `;
+          renderHUD();
+          saveState();
+        }
+      }
+      requestAnimationFrame(animateWheel);
+    }
+
+    // =========================================================================
+    // INVENTARIO, MERCATO, PIAZZA, MISSIONI, CODICE
+    // =========================================================================
+    function renderInventory() {
+      const filter = document.getElementById('invRarityFilter').value;
+      const grid = document.getElementById('inventoryGrid');
+      grid.innerHTML = '';
+      const list = state.inventory.filter(id => filter === 'all' || ITEM_MAP[id]?.rarity === filter);
+
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full text-center text-slate-400 py-10 text-sm">Nessun manufatto in questa categoria. Gira la Roulette Celeste!</div>`;
+        return;
+      }
+
+      list.forEach(id => {
+        const item = ITEM_MAP[id];
+        const card = document.createElement('div');
+        card.className = `p-4 rounded-2xl border rarity-${item.rarity} flex flex-col justify-between`;
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-3xl">${item.icon}</span>
+              <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-black/30">${item.rarity}</span>
+            </div>
+            <h4 class="font-display font-bold text-white text-base">${item.name}</h4>
+            <p class="text-xs text-slate-300 mt-1">${item.lore}</p>
+          </div>
+          <div class="mt-4 pt-2 border-t border-white/10 flex items-center justify-between text-xs">
+            <span class="text-amber-300 font-semibold">+${item.auraPerSec} Aura/s</span>
+            <button class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-medium">Vendi</button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => openSellModal(id));
+        grid.appendChild(card);
+      });
+    }
+
+    function openSellModal(preselectId = null) {
+      const sel = document.getElementById('sellItemSelect');
+      sel.innerHTML = '';
+      if (!state.inventory.length) {
+        showToast('Non hai oggetti da mettere in vendita.', 'warn');
+        return;
+      }
+      state.inventory.forEach((id, idx) => {
+        const item = ITEM_MAP[id];
+        const opt = document.createElement('option');
+        opt.value = `${idx}:${id}`;
+        opt.textContent = `${item.name} (${item.rarity})`;
+        if (preselectId === id) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      document.getElementById('sellModal').classList.remove('hidden');
+    }
+
+    function renderMarket() {
+      const grid = document.getElementById('marketGrid');
+      grid.innerHTML = '';
+      state.marketListings.forEach(mk => {
+        const item = ITEM_MAP[mk.itemId];
+        if (!item) return;
+        const card = document.createElement('div');
+        card.className = `p-4 rounded-2xl border rarity-${item.rarity} flex flex-col justify-between`;
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-3xl">${item.icon}</span>
+              <span class="text-[11px] text-slate-200 bg-black/35 px-2.5 py-0.5 rounded-full">Venditore: <strong>${mk.seller}</strong></span>
+            </div>
+            <h4 class="font-display font-bold text-white text-base">${item.name}</h4>
+            <p class="text-xs text-slate-300 mt-1">${item.lore}</p>
+          </div>
+          <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+            <span class="font-bold text-amber-300 text-sm">${fmt(mk.price)} ✦</span>
+            ${mk.isPlayer
+              ? `<button class="px-3 py-1.5 rounded-xl bg-white/15 text-xs font-semibold">Ritira</button>`
+              : `<button class="btn-luxury px-3.5 py-1.5 rounded-xl text-xs" ${state.aura < mk.price ? 'disabled' : ''}>Compra</button>`
+            }
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (mk.isPlayer) {
+            state.inventory.push(mk.itemId);
+            state.marketListings = state.marketListings.filter(x => x.id !== mk.id);
+            showToast(`Ritirato ${item.name} dal Mercato.`, 'info');
+          } else {
+            if (state.aura < mk.price) return;
+            state.aura -= mk.price;
+            state.inventory.push(mk.itemId);
+            if (!state.discovered.includes(mk.itemId)) state.discovered.push(mk.itemId);
+            state.marketListings = state.marketListings.filter(x => x.id !== mk.id);
+            state.totalTrades += 1;
+            playTone(620, 0.14, 'triangle', 0.08);
+            showToast(`Acquistato ${item.name} per ${fmt(mk.price)} Aura!`, 'gold');
+          }
+          renderHUD();
+          renderMarket();
+          saveState();
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderPiazza() {
+      const grid = document.getElementById('piazzaGrid');
+      grid.innerHTML = '';
+      state.friends.forEach(fr => {
+        const featured = ITEM_MAP[fr.itemId] || ITEMS[0];
+        const card = document.createElement('div');
+        card.className = 'glass p-5 flex flex-col justify-between gap-4';
+        card.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-lg border border-white/20" style="background:${fr.color}33; color:${fr.color}">
+              ${fr.name[0].toUpperCase()}
+            </div>
+            <div>
+              <div class="font-display font-bold text-white">${fr.name}</div>
+              <div class="text-xs text-slate-400">${fr.title} · Stanza ${fr.room}</div>
+              <div class="text-xs text-amber-300 font-semibold mt-0.5">${fmt(fr.aura)} Aura</div>
+            </div>
+          </div>
+          <div class="text-xs text-slate-300 bg-slate-950/60 rounded-xl p-3 border border-white/10">
+            Manufatto esposto: <strong class="text-white">${featured.icon} ${featured.name}</strong> (${featured.rarity})
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button class="btn-trade px-3 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-semibold">
+              🤝 Trade Privato
+            </button>
+            <button class="btn-gift px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-semibold">
+              ✦ Invia 200 Aura
+            </button>
+          </div>
+        `;
+        card.querySelector('.btn-trade').addEventListener('click', () => openTradeModal(fr));
+        card.querySelector('.btn-gift').addEventListener('click', () => {
+          if (state.aura < 200) { showToast('Aura insufficiente per inviare 200 Aura.', 'warn'); return; }
+          state.aura -= 200;
+          fr.aura += 200;
+          state.totalTrades += 1;
+          showToast(`Hai inviato 200 Aura a ${fr.name}!`, 'gold');
+          renderHUD();
+          renderPiazza();
+          saveState();
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function openTradeModal(partner) {
+      tradePartner = partner;
+      document.getElementById('tradePartnerName').textContent = partner.name;
+      const offerSel = document.getElementById('tradeOfferItem');
+      const reqSel = document.getElementById('tradeRequestItem');
+      offerSel.innerHTML = '<option value="">— Nessun oggetto —</option>';
+      state.inventory.forEach((id, idx) => {
+        const it = ITEM_MAP[id];
+        offerSel.innerHTML += `<option value="${idx}:${id}">${it.name} (${it.rarity})</option>`;
+      });
+      const partnerItem = ITEM_MAP[partner.itemId] || ITEMS[0];
+      reqSel.innerHTML = `<option value="${partnerItem.id}">${partnerItem.name} (${partnerItem.rarity})</option>`;
+      document.getElementById('tradeModal').classList.remove('hidden');
+    }
+
+    function renderMissions() {
+      const list = document.getElementById('missionsList');
+      list.innerHTML = '';
+      MISSIONS_DEF.forEach(m => {
+        let progress = 0;
+        if (m.type === 'clicks') progress = state.totalClicks;
+        if (m.type === 'spins') progress = state.totalSpins;
+        if (m.type === 'trades') progress = state.totalTrades;
+        if (m.type === 'totalAura') progress = state.totalAuraEarned;
+
+        const done = progress >= m.target;
+        const claimed = state.claimedMissions.includes(m.id);
+        const pct = Math.min(100, Math.round((progress / m.target) * 100));
+
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-2xl bg-slate-900/75 border border-white/10 space-y-3';
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="font-display font-bold text-white">${m.title}</h4>
+              <p class="text-xs text-slate-400">${m.desc}</p>
+            </div>
+            <span class="text-xs text-amber-300 font-semibold whitespace-nowrap">+${fmt(m.rewardAura)} ✦${m.rewardSpins ? ` · +${m.rewardSpins} 🎡` : ''}</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-cyan-400 to-amber-300" style="width:${pct}%"></div>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-400">${fmt(Math.min(progress, m.target))} / ${fmt(m.target)}</span>
+            <button class="px-3.5 py-1.5 rounded-xl font-bold ${claimed ? 'bg-emerald-500/20 text-emerald-300' : done ? 'btn-luxury' : 'bg-white/10 text-slate-500'}" ${(!done || claimed) ? 'disabled' : ''}>
+              ${claimed ? 'Riscattata' : done ? 'Riscatta' : 'In corso'}
+            </button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (!done || claimed) return;
+          state.claimedMissions.push(m.id);
+          gainAura(m.rewardAura);
+          state.spins += m.rewardSpins;
+          playTone(880, 0.2, 'sine', 0.08);
+          showToast(`Missione "${m.title}" riscattata!`, 'gold');
+          renderHUD();
+          renderMissions();
+          saveState();
+        });
+        list.appendChild(card);
+      });
+    }
+
+    function renderCodex() {
+      const grid = document.getElementById('codexGrid');
+      grid.innerHTML = '';
+      document.getElementById('codexProgress').textContent = `Scoperti: ${state.discovered.length} / ${ITEMS.length}`;
+      ITEMS.forEach(item => {
+        const known = state.discovered.includes(item.id);
+        const card = document.createElement('div');
+        card.className = `p-3.5 rounded-2xl border ${known ? `rarity-${item.rarity}` : 'border-white/10 bg-slate-900/50 opacity-55'}`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-2xl">${known ? item.icon : '❓'}</span>
+            <span class="text-[10px] uppercase font-bold">${item.rarity}</span>
+          </div>
+          <div class="font-display font-bold text-sm text-white">${known ? item.name : 'Manufatto Ignoto'}</div>
+          <div class="text-[11px] text-slate-300 mt-1">${known ? item.lore : 'Scoprilo con la Roulette Celeste o il Mercato.'}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // EVENTI & LOOP PASSIVO
+    // =========================================================================
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    document.querySelectorAll('.game-select').forEach(btn => btn.addEventListener('click', () => { activeGame = btn.dataset.game; renderGameArena(); }));
+    document.getElementById('invRarityFilter').addEventListener('change', renderInventory);
+
+    document.getElementById('btnSpinFree').addEventListener('click', () => spinRoulette('free'));
+    document.getElementById('btnSpinOwned').addEventListener('click', () => spinRoulette('owned'));
+    document.getElementById('btnBuySpinAura').addEventListener('click', () => {
+      if (state.aura < SPIN_AURA_COST) return;
+      state.aura -= SPIN_AURA_COST;
+      state.spins += 1;
+      showToast('Hai acquistato 1 Giro della Roulette Celeste!', 'gold');
+      renderHUD();
+      saveState();
+    });
+
+    // Modali
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => document.getElementById(btn.dataset.close).classList.add('hidden'));
+    });
+
+    document.getElementById('btnOpenProfile').addEventListener('click', () => {
+      document.getElementById('inputUsername').value = state.profile.username;
+      document.getElementById('inputRoom').value = state.profile.room;
+      const swatches = document.getElementById('auraColorSwatches');
+      swatches.innerHTML = '';
+      AURA_COLORS.forEach(col => {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.className = `w-8 h-8 rounded-full border-2 ${state.profile.auraColor === col ? 'border-white scale-110' : 'border-transparent'}`;
+        sw.style.background = col;
+        sw.addEventListener('click', () => {
+          state.profile.auraColor = col;
+          document.getElementById('btnOpenProfile').click();
+        });
+        swatches.appendChild(sw);
+      });
+      document.getElementById('profileModal').classList.remove('hidden');
+    });
+
+    document.getElementById('btnSaveProfile').addEventListener('click', () => {
+      const name = document.getElementById('inputUsername').value.trim() || 'Viandante';
+      const room = (document.getElementById('inputRoom').value.trim() || 'CELESTIA-01').toUpperCase();
+      state.profile.username = name;
+      state.profile.room = room;
+      document.getElementById('profileModal').classList.add('hidden');
+      showToast(`Profilo aggiornato: ${name} nella stanza ${room}.`, 'gold');
+      renderHUD();
+      renderGameArena();
+      saveState();
+    });
+
+    document.getElementById('btnOpenListModal').addEventListener('click', () => openSellModal());
+    document.getElementById('btnConfirmSell').addEventListener('click', () => {
+      const val = document.getElementById('sellItemSelect').value;
+      const price = Math.max(10, Number(document.getElementById('sellPriceInput').value) || 100);
+      if (!val) return;
+      const [idxStr, itemId] = val.split(':');
+      const idx = Number(idxStr);
+      state.inventory.splice(idx, 1);
+      state.marketListings.unshift({
+        id: 'mk_' + Date.now(),
+        seller: state.profile.username,
+        itemId,
+        price,
+        isPlayer: true
+      });
+      document.getElementById('sellModal').classList.add('hidden');
+      showToast(`Annuncio pubblicato per ${fmt(price)} Aura!`, 'gold');
+      renderHUD();
+      renderInventory();
+      renderMarket();
+      saveState();
+    });
+
+    document.getElementById('btnAddFriend').addEventListener('click', () => {
+      const inp = document.getElementById('friendInviteInput');
+      const name = inp.value.trim();
+      if (!name) return;
+      state.friends.unshift({
+        id: 'fr_' + Date.now(),
+        name,
+        room: state.profile.room,
+        color: AURA_COLORS[Math.floor(Math.random() * AURA_COLORS.length)],
+        aura: 3500 + Math.floor(Math.random() * 25000),
+        title: 'Amico del Reame',
+        itemId: ITEMS[Math.floor(Math.random() * 18)].id
+      });
+      inp.value = '';
+      showToast(`${name} si è unito alla stanza ${state.profile.room}!`, 'info');
+      renderPiazza();
+      saveState();
+    });
+
+    document.getElementById('btnConfirmTrade').addEventListener('click', () => {
+      if (!tradePartner) return;
+      const offerVal = document.getElementById('tradeOfferItem').value;
+      const reqId = document.getElementById('tradeRequestItem').value;
+      const auraDelta = Number(document.getElementById('tradeAuraDelta').value) || 0;
+
+      if (auraDelta > 0 && state.aura < auraDelta) {
+        showToast('Non hai abbastanza Aura per questo scambio.', 'warn');
+        return;
+      }
+      if (offerVal) {
+        const [idxStr] = offerVal.split(':');
+        const removed = state.inventory.splice(Number(idxStr), 1)[0];
+        if (removed) tradePartner.itemId = removed;
+      }
+      if (reqId) {
+        state.inventory.push(reqId);
+        if (!state.discovered.includes(reqId)) state.discovered.push(reqId);
+      }
+      state.aura -= auraDelta;
+      tradePartner.aura += auraDelta;
+      state.totalTrades += 1;
+      document.getElementById('tradeModal').classList.add('hidden');
+      playTone(740, 0.2, 'triangle', 0.08);
+      showToast(`Trade completato con ${tradePartner.name}!`, 'gold');
+      renderHUD();
+      renderInventory();
+      renderPiazza();
+      saveState();
+    });
+
+    // Particelle di sfondo
+    const bgCanvas = document.getElementById('bgParticles');
+    const bgCtx = bgCanvas.getContext('2d');
+    const stars = Array.from({ length: 65 }, () => ({
+      x: Math.random(), y: Math.random(), r: Math.random() * 1.8 + 0.5, s: Math.random() * 0.0004 + 0.0001
+    }));
+    function drawBg() {
+      bgCanvas.width = window.innerWidth;
+      bgCanvas.height = window.innerHeight;
+      bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+      stars.forEach(st => {
+        st.y -= st.s;
+        if (st.y < 0) st.y = 1;
+        bgCtx.beginPath();
+        bgCtx.arc(st.x * bgCanvas.width, st.y * bgCanvas.height, st.r, 0, Math.PI * 2);
+        bgCtx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+        bgCtx.fill();
+      });
+      requestAnimationFrame(drawBg);
+    }
+
+    // Aura passiva ogni secondo
+    setInterval(() => {
+      const passive = getPassiveAuraPerSec();
+      if (passive > 0) {
+        gainAura(passive);
+        renderHUD();
+        saveState();
+      }
+    }, 1000);
+
+    window.addEventListener('resize', drawRoulette);
+    drawBg();
+    renderHUD();
+    renderGameArena();
+    renderUpgrades();
+    drawRoulette();
+  </script>
+</body>
+</html>
